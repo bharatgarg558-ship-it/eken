@@ -1,22 +1,32 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Heart, Trash2, ShoppingBag, ArrowLeft } from 'lucide-react';
+import { Heart, Trash2, ShoppingBag, ArrowLeft, LogIn } from 'lucide-react';
 import { useWishlist } from '../hooks/useWishlist';
 import { useCart } from '../hooks/useCart';
 import { useAuth } from '../hooks/useAuth';
 import { useNotification } from '../hooks/useNotification';
+import { ConfirmationModal } from '../components/common/ConfirmationModal';
 import { formatPrice } from '../utils/formatPrice';
 import { ImageWithFallback } from '../components/ui/ImageWithFallback';
 
 export const WishlistPage = () => {
   const { items, removeFromWishlist, clearWishlist, totalWishlistItems } = useWishlist();
   const { addItem } = useCart();
-  const { requireAuth } = useAuth();
+  const { isAuthenticated, requireAuth, openAccountModal } = useAuth();
   const { showNotification } = useNotification();
+  const [clearConfirmOpen, setClearConfirmOpen] = useState(false);
 
   const handleMoveToCart = (product) => {
     requireAuth(() => {
-      addItem(product, 1);
+      const result = addItem(product, 1);
+      if (!result.success) {
+        showNotification({
+          title: 'Purchase limit reached.',
+          message: result.message,
+          type: 'warning',
+        });
+        return;
+      }
       removeFromWishlist(product.id);
       showNotification({
         title: 'Added to cart.',
@@ -27,22 +37,60 @@ export const WishlistPage = () => {
   };
 
   const handleRemoveFromWishlist = (product) => {
-    removeFromWishlist(product.id);
-    showNotification({
-      title: 'Removed from wishlist.',
-      message: `"${product.title}" has been removed from your wishlist.`,
-      type: 'info',
+    requireAuth(() => {
+      removeFromWishlist(product.id);
+      showNotification({
+        title: 'Removed from wishlist.',
+        message: `"${product.title}" has been removed from your wishlist.`,
+        type: 'info',
+      });
     });
   };
 
-  const handleClearWishlist = () => {
-    clearWishlist();
-    showNotification({
-      title: 'Wishlist cleared.',
-      message: 'All saved pieces have been removed from your wishlist.',
-      type: 'info',
+  const handleConfirmClearWishlist = () => {
+    requireAuth(() => {
+      clearWishlist();
+      showNotification({
+        title: 'Wishlist cleared.',
+        message: 'All saved pieces have been removed from your wishlist.',
+        type: 'info',
+      });
     });
+    setClearConfirmOpen(false);
   };
+
+  if (!isAuthenticated) {
+    return (
+      <div className="max-w-4xl mx-auto px-4 py-24 text-center">
+        <div className="w-16 h-16 bg-[#F2EDE4] rounded-full flex items-center justify-center mx-auto mb-6 text-[#1E140E]">
+          <Heart className="w-8 h-8 opacity-60" />
+        </div>
+        <h1 className="font-serif text-3xl font-bold text-[#1E140E] mb-3">
+          Sign in to View Your Wishlist
+        </h1>
+        <p className="text-sm text-[#7A706A] mb-8 max-w-md mx-auto leading-relaxed">
+          Your curated wishlist is linked securely to your EKEN patron account. Log in or create an account to view and manage your saved pieces.
+        </p>
+        <div className="flex flex-wrap items-center justify-center gap-4">
+          <button
+            type="button"
+            onClick={() => openAccountModal('signin')}
+            className="inline-flex items-center gap-2 bg-[#E2FF32] text-[#1E140E] px-8 py-4 text-xs uppercase tracking-widest font-bold hover:bg-[#D4F024] transition-colors border border-[#D4F024]"
+          >
+            <LogIn className="w-4 h-4" />
+            Log In / Create Account
+          </button>
+          <Link
+            to="/products"
+            className="inline-flex items-center gap-2 border border-[#1E140E] text-[#1E140E] px-8 py-4 text-xs uppercase tracking-widest font-semibold hover:bg-[#1E140E] hover:text-white transition-colors"
+          >
+            <ArrowLeft className="w-4 h-4" />
+            Explore Masterpieces
+          </Link>
+        </div>
+      </div>
+    );
+  }
 
   if (items.length === 0) {
     return (
@@ -82,7 +130,7 @@ export const WishlistPage = () => {
 
         <button
           type="button"
-          onClick={handleClearWishlist}
+          onClick={() => setClearConfirmOpen(true)}
           className="text-xs uppercase tracking-widest text-[#D1405D] hover:underline self-start sm:self-auto font-semibold"
         >
           Clear Wishlist
@@ -147,6 +195,18 @@ export const WishlistPage = () => {
           </div>
         ))}
       </div>
+
+      {/* Clear Wishlist Confirmation Dialog */}
+      <ConfirmationModal
+        isOpen={clearConfirmOpen}
+        onClose={() => setClearConfirmOpen(false)}
+        onConfirm={handleConfirmClearWishlist}
+        title="Clear your wishlist?"
+        message={`Are you sure you want to remove all ${totalWishlistItems} saved ${totalWishlistItems === 1 ? 'piece' : 'pieces'} from your wishlist?`}
+        confirmText="Yes, Clear Wishlist"
+        cancelText="Cancel"
+        isDestructive={true}
+      />
     </div>
   );
 };

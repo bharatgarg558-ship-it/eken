@@ -1,5 +1,5 @@
-import React, { useState, useMemo } from 'react';
-import { useParams, Link } from 'react-router-dom';
+import React, { useMemo } from 'react';
+import { useParams, useSearchParams, Link } from 'react-router-dom';
 import { ArrowLeft } from 'lucide-react';
 import { categories } from '../data/categories';
 import { products } from '../data/products';
@@ -7,9 +7,23 @@ import { ProductCard } from '../components/ui/ProductCard';
 import { ImageWithFallback } from '../components/ui/ImageWithFallback';
 import { sortProducts } from '../utils/sortProducts';
 
+const VALID_SORT_VALUES = new Set(['featured', 'popularity', 'price-asc', 'price-desc', 'name']);
+
 export const CategoryPage = () => {
   const { slug } = useParams();
-  const [sortBy, setSortBy] = useState('featured');
+  const [searchParams, setSearchParams] = useSearchParams();
+  const rawSort = searchParams.get('sort') || 'featured';
+  const sortBy = VALID_SORT_VALUES.has(rawSort) ? rawSort : 'featured';
+
+  const handleSortChange = (nextSort) => {
+    const next = new URLSearchParams(searchParams);
+    if (nextSort && nextSort !== 'featured') {
+      next.set('sort', nextSort);
+    } else {
+      next.delete('sort');
+    }
+    setSearchParams(next);
+  };
 
   const category = categories.find((c) => c.slug === slug);
   const categoryProducts = useMemo(() => {
@@ -95,7 +109,7 @@ export const CategoryPage = () => {
             <select
               id="sort-select"
               value={sortBy}
-              onChange={(e) => setSortBy(e.target.value)}
+              onChange={(e) => handleSortChange(e.target.value)}
               className="bg-[#FAF8F5] border border-[#D1C4BD] text-xs uppercase tracking-wider py-2 px-3 text-[#1E140E] focus:outline-none focus:border-[#58150E]"
             >
               <option value="featured">Featured Curations</option>

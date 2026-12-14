@@ -36,7 +36,7 @@ export const initialOrders = [
     createdAt: '2026-09-04T14:15:00Z',
   },
   {
-    id: 'EKEN-8924',
+    id: 'EKEN-8931',
     customerEmail: 'patron@example.com',
     status: 'WHITE-GLOVE DISPATCHED',
     items: [
@@ -46,7 +46,7 @@ export const initialOrders = [
         thumbnail: '/assets/real/gemini2/p14.png',
       },
     ],
-    deliveryCity: 'Koramangala, Bengaluru',
+    deliveryCity: 'Bandra West, Mumbai',
     totalMinorUnits: 3200000, // ₹32,000
     createdAt: '2026-10-18T10:30:00Z',
   },

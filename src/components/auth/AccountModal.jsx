@@ -15,6 +15,8 @@ import {
   Loader2,
 } from 'lucide-react';
 import { useAuth } from '../../hooks/useAuth';
+import { useNotification } from '../../hooks/useNotification';
+import { ConfirmationModal } from '../common/ConfirmationModal';
 import { getInitials } from '../../utils/authCrypto';
 import { formatPrice } from '../../utils/formatPrice';
 
@@ -36,8 +38,11 @@ export const AccountModal = ({ isOpen, onClose, initialTab = 'signin' }) => {
     requestPasswordReset,
     resetPassword,
     signOut,
+    deleteAccount,
     getUserOrders,
   } = useAuth();
+  const { showNotification } = useNotification();
+  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
 
   // Modal Views: 'auth' (Sign In / Sign Up) | 'forgot' (Send Reset Link) | 'reset' (New Password)
   const [view, setView] = useState('auth');
@@ -67,6 +72,7 @@ export const AccountModal = ({ isOpen, onClose, initialTab = 'signin' }) => {
 
   // Password Recovery State
   const [resetEmail, setResetEmail] = useState('');
+  const [resetToken, setResetToken] = useState('');
   const [resetSubmitted, setResetSubmitted] = useState(false);
   const [resetConfirmationMessage, setResetConfirmationMessage] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -77,7 +83,7 @@ export const AccountModal = ({ isOpen, onClose, initialTab = 'signin' }) => {
   // Handle ESC key press to close modal
   useEffect(() => {
     const handleKeyDown = (e) => {
-      if (e.key === 'Escape' && isOpen) {
+      if (e.key === 'Escape' && isOpen && !confirmDeleteOpen) {
         onClose();
       }
     };
@@ -85,13 +91,19 @@ export const AccountModal = ({ isOpen, onClose, initialTab = 'signin' }) => {
       window.addEventListener('keydown', handleKeyDown);
     }
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, onClose]);
+  }, [isOpen, onClose, confirmDeleteOpen]);
 
-  // Reset local state when modal closes
+  // Reset sensitive form & recovery state when modal closes
   useEffect(() => {
     if (!isOpen) {
       clearError();
       setSignUpClientError(null);
+      setSignInPassword('');
+      setSignUpPassword('');
+      setSignUpConfirmPassword('');
+      setNewPassword('');
+      setConfirmNewPassword('');
+      setResetToken('');
       setResetSubmitted(false);
       setResetSuccessMessage('');
       setView('auth');
@@ -105,9 +117,10 @@ export const AccountModal = ({ isOpen, onClose, initialTab = 'signin' }) => {
     e.preventDefault();
     clearError();
     const result = await signIn(signInEmail, signInPassword, rememberMe);
-    if (!result.success) {
-      // Per specification: Preserve entered email, clear password field
-      setSignInPassword('');
+    // Always clear password field from component state after submission attempt
+    setSignInPassword('');
+    if (result.success) {
+      setShowSignInPassword(false);
     }
   };
 
@@ -139,6 +152,7 @@ export const AccountModal = ({ isOpen, onClose, initialTab = 'signin' }) => {
     clearError();
     const result = await requestPasswordReset(resetEmail);
     if (result.success) {
+      setResetToken(result.resetToken || '');
       setResetSubmitted(true);
       setResetConfirmationMessage(result.message);
     }
@@ -159,8 +173,11 @@ export const AccountModal = ({ isOpen, onClose, initialTab = 'signin' }) => {
       return;
     }
 
-    const result = await resetPassword(resetEmail, newPassword);
+    const result = await resetPassword(resetEmail, newPassword, resetToken);
     if (result.success) {
+      setNewPassword('');
+      setConfirmNewPassword('');
+      setResetToken('');
       setResetSuccessMessage(result.message);
       setTimeout(() => {
         setView('auth');
@@ -285,14 +302,31 @@ export const AccountModal = ({ isOpen, onClose, initialTab = 'signin' }) => {
                   )}
                 </div>
 
-                {/* Sign Out Button */}
-                <div className="pt-2">
+                {/* Sign Out & Account Removal Controls */}
+                <div className="pt-2 space-y-2.5">
                   <button
                     type="button"
-                    onClick={signOut}
+                    onClick={() => {
+                      signOut();
+                      setSignInEmail('');
+                      setSignInPassword('');
+                      setShowSignInPassword(false);
+                      showNotification({
+                        title: 'Signed out.',
+                        message: 'Your session was cleared. Saved cart and wishlist items remain safely stored on your account.',
+                        type: 'info',
+                      });
+                    }}
                     className="w-full py-2.5 border border-gray-300 text-black font-semibold text-xs uppercase tracking-wider hover:bg-gray-50 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#58150E]"
                   >
                     SIGN OUT
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setConfirmDeleteOpen(true)}
+                    className="w-full py-2 text-[#D1405D] hover:underline font-semibold text-[11px] uppercase tracking-wider transition-colors"
+                  >
+                    Remove Account Permanently
                   </button>
                 </div>
               </div>
@@ -807,7 +841,34 @@ export const AccountModal = ({ isOpen, onClose, initialTab = 'signin' }) => {
     </div>
   );
 
+  const portalView = (
+    <>
+      {modalContent}
+      <ConfirmationModal
+        isOpen={confirmDeleteOpen}
+        onClose={() => setConfirmDeleteOpen(false)}
+        onConfirm={() => {
+          const deletedEmail = user?.email || '';
+          const ok = deleteAccount();
+          if (ok) {
+            showNotification({
+              title: 'Account removed.',
+              message: `Account ${deletedEmail} and its saved cart and wishlist data have been permanently removed.`,
+              type: 'info',
+            });
+            onClose();
+          }
+        }}
+        title="Remove your account?"
+        message="This will permanently remove your EKEN account along with all saved cart and wishlist items."
+        confirmText="Yes, Remove Account"
+        cancelText="Cancel"
+        isDestructive={true}
+      />
+    </>
+  );
+
   return typeof document !== 'undefined'
-    ? createPortal(modalContent, document.body)
-    : modalContent;
+    ? createPortal(portalView, document.body)
+    : portalView;
 };

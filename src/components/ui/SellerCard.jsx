@@ -70,7 +70,7 @@ export const SellerCard = ({ seller }) => {
 
           {seller.email ? (
             <a
-              href={`mailto:${seller.email}?subject=EKEN Inquiry for ${seller.name}`}
+              href={`mailto:${seller.email}?subject=EKEN Inquiry for ${encodeURIComponent(seller.name)}`}
               className="p-2 border border-[#E1DFDC] text-[#1E140E] hover:bg-[#1E140E] hover:text-white transition-colors"
               title={`Email ${seller.name} at ${seller.email}`}
               aria-label={`Email ${seller.name} at ${seller.email}`}

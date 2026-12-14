@@ -194,7 +194,10 @@ export const Navbar = () => {
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search teak chairs, sal tables, credenzas, ateliers..."
+                onKeyDown={(e) => {
+                  if (e.key === 'Escape') setSearchOpen(false);
+                }}
+                placeholder="Search teak dining tables, chairs, credenzas, ateliers..."
                 className="w-full bg-[#F2EDE4] border border-[#D1C4BD] py-3 pl-4 pr-12 text-sm text-[#1E140E] placeholder-[#7A706A] focus:outline-none focus:border-[#58150E]"
                 autoFocus
               />

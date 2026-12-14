@@ -33,7 +33,7 @@ export const HomePage = () => {
               <Sparkles className="w-3.5 h-3.5 text-[#D1405D]" />
               Artisanal Marketplace of India
             </span>
-            <h1 className="font-serif text-4xl sm:6xl lg:text-7xl font-bold tracking-tight text-white leading-[1.08]">
+            <h1 className="font-serif text-4xl sm:text-6xl lg:text-7xl font-bold tracking-tight text-white leading-[1.08]">
               Heirloom Living, Hand-Hewn.
             </h1>
             <p className="text-base sm:text-lg text-[#D1C4BD] font-sans leading-relaxed">

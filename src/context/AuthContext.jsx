@@ -1,6 +1,7 @@
 import React, { createContext, useState, useEffect, useCallback } from 'react';
 import { hashPassword, validateEmail, validatePassword } from '../utils/authCrypto';
 import { initialOrders, getOrdersByCustomerEmail } from '../data/orders';
+import { clearUserStorage, clearLegacySharedStorage } from '../utils/userStorage';
 
 export const AuthContext = createContext(null);
 
@@ -22,15 +23,38 @@ const DEFAULT_SEED_USERS = [
   },
   {
     id: 'user-patron-default',
-    fullName: 'Aditya Sharma',
+    fullName: 'Meera Kapoor',
     email: 'patron@example.com',
-    phone: '+91 8728945241',
+    phone: '+91 9811432098',
     passwordHash: '1e93a18ac5e352ab501b5ce741d7c35d0d78ea99ba5c6b35549299ca11fcbf67', // EkenPatron2026!
     role: 'customer',
     verified: true,
     createdAt: '2026-09-01T00:00:00Z',
   },
 ];
+
+function readSessionFromBrowser() {
+  if (typeof window === 'undefined') return null;
+  try {
+    const rawLocal = window.localStorage.getItem(STORAGE_SESSION_KEY);
+    if (rawLocal) return JSON.parse(rawLocal);
+    const rawSession = window.sessionStorage.getItem(STORAGE_SESSION_KEY);
+    if (rawSession) return JSON.parse(rawSession);
+  } catch {
+    return null;
+  }
+  return null;
+}
+
+function clearBrowserSession() {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.removeItem(STORAGE_SESSION_KEY);
+    window.sessionStorage.removeItem(STORAGE_SESSION_KEY);
+  } catch {
+    // ignore storage errors
+  }
+}
 
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
@@ -58,16 +82,14 @@ export const AuthProvider = ({ children }) => {
   const getRegisteredUsers = useCallback(() => {
     try {
       const stored = localStorage.getItem(STORAGE_USERS_KEY);
-      if (stored) {
+      if (stored !== null) {
         const parsed = JSON.parse(stored);
         if (Array.isArray(parsed)) {
-          // Merge default seed accounts so they always exist
-          const map = new Map();
-          DEFAULT_SEED_USERS.forEach((u) => map.set(u.email.toLowerCase(), u));
-          parsed.forEach((u) => map.set(u.email.toLowerCase(), u));
-          return Array.from(map.values());
+          return parsed;
         }
       }
+      // First initialization: seed default verified accounts
+      localStorage.setItem(STORAGE_USERS_KEY, JSON.stringify(DEFAULT_SEED_USERS));
     } catch {
       // Return defaults on error
     }
@@ -83,31 +105,35 @@ export const AuthProvider = ({ children }) => {
     }
   }, []);
 
-  // Hydrate session on app load
+  // Hydrate session on app load (verify both id and email against registry)
   useEffect(() => {
+    clearLegacySharedStorage();
     try {
-      const sessionData = localStorage.getItem(STORAGE_SESSION_KEY);
-      if (sessionData) {
-        const session = JSON.parse(sessionData);
-        if (session && session.email) {
-          const registered = getRegisteredUsers();
-          const match = registered.find(
-            (u) => u.email.toLowerCase() === session.email.toLowerCase()
-          );
-          if (match) {
-            setUser({
-              id: match.id,
-              fullName: match.fullName,
-              email: match.email,
-              phone: match.phone || '',
-              role: match.role || 'customer',
-              verified: Boolean(match.verified),
-            });
-          }
+      const session = readSessionFromBrowser();
+      if (session && session.userId && session.email) {
+        const registered = getRegisteredUsers();
+        const match = registered.find(
+          (u) =>
+            u.id === session.userId &&
+            u.email.toLowerCase() === session.email.toLowerCase()
+        );
+        if (match) {
+          setUser({
+            id: match.id,
+            fullName: match.fullName,
+            email: match.email,
+            phone: match.phone || '',
+            role: match.role || 'customer',
+            verified: Boolean(match.verified),
+          });
+        } else {
+          clearBrowserSession();
         }
+      } else if (session) {
+        clearBrowserSession();
       }
     } catch {
-      localStorage.removeItem(STORAGE_SESSION_KEY);
+      clearBrowserSession();
     }
   }, [getRegisteredUsers]);
 
@@ -116,7 +142,6 @@ export const AuthProvider = ({ children }) => {
     setIsLoading(true);
     setError(null);
 
-    // Realistic small network latency
     await new Promise((res) => setTimeout(res, 350));
 
     try {
@@ -149,16 +174,17 @@ export const AuthProvider = ({ children }) => {
 
       setUser(authenticatedUser);
 
+      clearBrowserSession();
+      const sessionPayload = JSON.stringify({
+        userId: authenticatedUser.id,
+        email: authenticatedUser.email,
+        signedInAt: new Date().toISOString(),
+      });
+
       if (rememberMe) {
-        localStorage.setItem(
-          STORAGE_SESSION_KEY,
-          JSON.stringify({
-            email: authenticatedUser.email,
-            signedInAt: new Date().toISOString(),
-          })
-        );
+        localStorage.setItem(STORAGE_SESSION_KEY, sessionPayload);
       } else {
-        localStorage.removeItem(STORAGE_SESSION_KEY);
+        sessionStorage.setItem(STORAGE_SESSION_KEY, sessionPayload);
       }
 
       setIsLoading(false);
@@ -201,14 +227,19 @@ export const AuthProvider = ({ children }) => {
       }
 
       const passwordHash = await hashPassword(password);
+      const suffix =
+        typeof crypto !== 'undefined' && crypto.randomUUID
+          ? crypto.randomUUID().slice(0, 8)
+          : Math.random().toString(36).slice(2, 10);
+
       const newUser = {
-        id: `user-${Date.now()}`,
+        id: `user-${Date.now()}-${suffix}`,
         fullName: fullName.trim(),
         email: normalizedEmail,
         phone: '',
         passwordHash,
-        role: 'customer', // strictly customer privileges
-        verified: true, // auto-verified for client flow
+        role: 'customer',
+        verified: true,
         createdAt: new Date().toISOString(),
       };
 
@@ -225,9 +256,11 @@ export const AuthProvider = ({ children }) => {
       };
 
       setUser(authenticatedUser);
+      clearBrowserSession();
       localStorage.setItem(
         STORAGE_SESSION_KEY,
         JSON.stringify({
+          userId: authenticatedUser.id,
           email: authenticatedUser.email,
           signedInAt: new Date().toISOString(),
         })
@@ -243,6 +276,9 @@ export const AuthProvider = ({ children }) => {
     }
   };
 
+  // Pending simulated reset tokens scoped by normalized email (in-memory only)
+  const [pendingResetTokens, setPendingResetTokens] = useState({});
+
   // Request password reset link (prevents account enumeration)
   const requestPasswordReset = async (email) => {
     setIsLoading(true);
@@ -255,9 +291,24 @@ export const AuthProvider = ({ children }) => {
         throw new Error('Please enter a valid email address.');
       }
 
+      const normalizedEmail = email.trim().toLowerCase();
+      const token =
+        typeof crypto !== 'undefined' && crypto.randomUUID
+          ? crypto.randomUUID()
+          : `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+
+      setPendingResetTokens((prev) => ({
+        ...prev,
+        [normalizedEmail]: {
+          token,
+          expiresAt: Date.now() + 10 * 60 * 1000,
+        },
+      }));
+
       setIsLoading(false);
       return {
         success: true,
+        resetToken: token,
         message:
           'If an eligible account matches this email address, password reset instructions have been dispatched.',
       };
@@ -269,8 +320,8 @@ export const AuthProvider = ({ children }) => {
     }
   };
 
-  // Reset password implementation
-  const resetPassword = async (email, newPassword) => {
+  // Reset password implementation (requires active reset token issued in current session)
+  const resetPassword = async (email, newPassword, token) => {
     setIsLoading(true);
     setError(null);
 
@@ -283,18 +334,29 @@ export const AuthProvider = ({ children }) => {
       }
 
       const normalizedEmail = email.trim().toLowerCase();
+      const issued = pendingResetTokens[normalizedEmail];
+      if (!issued || !token || issued.token !== token || Date.now() > issued.expiresAt) {
+        throw new Error('Password reset link is invalid or expired. Please request a new reset link.');
+      }
+
       const registered = getRegisteredUsers();
       const index = registered.findIndex(
         (u) => u.email.toLowerCase() === normalizedEmail
       );
 
       if (index === -1) {
-        throw new Error('Account record could not be found.');
+        throw new Error('Unable to complete password reset. Please verify your email and try again.');
       }
 
       const newHash = await hashPassword(newPassword);
       registered[index].passwordHash = newHash;
       saveRegisteredUsers(registered);
+
+      setPendingResetTokens((prev) => {
+        const next = { ...prev };
+        delete next[normalizedEmail];
+        return next;
+      });
 
       setIsLoading(false);
       return { success: true, message: 'Password updated successfully. You may now sign in.' };
@@ -306,12 +368,24 @@ export const AuthProvider = ({ children }) => {
     }
   };
 
-  // Sign out
-  const signOut = () => {
+  // Sign out: clears active session & visible user state while preserving saved per-user cart/wishlist records
+  const signOut = useCallback(() => {
     setUser(null);
     setError(null);
-    localStorage.removeItem(STORAGE_SESSION_KEY);
-  };
+    clearBrowserSession();
+  }, []);
+
+  // Delete currently signed-in account: purges user-scoped cart/wishlist & account record, then signs out
+  const deleteAccount = useCallback(() => {
+    if (!user || !user.id) return false;
+    const targetId = user.id;
+    const registered = getRegisteredUsers();
+    const filtered = registered.filter((u) => u.id !== targetId);
+    saveRegisteredUsers(filtered);
+    clearUserStorage(targetId);
+    signOut();
+    return true;
+  }, [user, getRegisteredUsers, saveRegisteredUsers, signOut]);
 
   // Retrieve orders strictly belonging to current user
   const getUserOrders = useCallback(() => {
@@ -364,6 +438,7 @@ export const AuthProvider = ({ children }) => {
     requestPasswordReset,
     resetPassword,
     signOut,
+    deleteAccount,
     getUserOrders,
     isAccountModalOpen,
     accountModalTab,

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 
 export const ImageWithFallback = ({
   src,
@@ -10,6 +10,12 @@ export const ImageWithFallback = ({
 }) => {
   const [error, setError] = useState(false);
   const [loaded, setLoaded] = useState(false);
+
+  // Reset image status when src changes (e.g. product gallery switch or navigation)
+  useEffect(() => {
+    setError(false);
+    setLoaded(false);
+  }, [src]);
 
   // If missing src or error occurred, render inline architectural SVG fallback
   if (!src || error) {

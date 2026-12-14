@@ -40,7 +40,15 @@ export const ProductCard = ({ product }) => {
   const handleQuickAdd = (e) => {
     e.preventDefault();
     requireAuth(() => {
-      addItem(product, 1);
+      const result = addItem(product, 1);
+      if (!result.success) {
+        showNotification({
+          title: 'Purchase limit reached.',
+          message: result.message,
+          type: 'warning',
+        });
+        return;
+      }
       showNotification({
         title: 'Added to cart.',
         message: `"${product.title}" has been added to your shopping cart.`,
@@ -101,8 +109,8 @@ export const ProductCard = ({ product }) => {
           )}
         </div>
 
-        {/* Quick Add Button on Hover */}
-        <div className="absolute inset-x-3 bottom-3 opacity-0 translate-y-2 group-hover:opacity-100 group-hover:translate-y-0 transition-all duration-300 pointer-events-auto">
+        {/* Quick Add Button on Hover / Focus */}
+        <div className="absolute inset-x-3 bottom-3 opacity-0 translate-y-2 group-hover:opacity-100 group-hover:translate-y-0 group-focus-within:opacity-100 group-focus-within:translate-y-0 transition-all duration-300 pointer-events-auto">
           <button
             type="button"
             onClick={handleQuickAdd}

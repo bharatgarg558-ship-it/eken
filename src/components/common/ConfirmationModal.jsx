@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { X, AlertTriangle } from 'lucide-react';
 
@@ -17,6 +17,14 @@ export const ConfirmationModal = ({
   cancelText = 'Cancel',
   isDestructive = true,
 }) => {
+  const cancelBtnRef = useRef(null);
+
+  // Move focus to Cancel button when opened for safe keyboard accessibility
+  useEffect(() => {
+    if (isOpen && cancelBtnRef.current) {
+      cancelBtnRef.current.focus();
+    }
+  }, [isOpen]);
   // Dismiss on Escape key
   useEffect(() => {
     const handleKeyDown = (e) => {
@@ -83,6 +91,7 @@ export const ConfirmationModal = ({
         {/* Actions */}
         <div className="flex flex-col-reverse sm:flex-row items-center justify-end gap-3">
           <button
+            ref={cancelBtnRef}
             type="button"
             onClick={onClose}
             className="w-full sm:w-auto px-5 py-3 text-xs uppercase tracking-widest font-semibold text-[#7A706A] hover:text-[#1E140E] bg-white border border-[#E1DFDC] hover:border-[#1E140E] transition-colors text-center"

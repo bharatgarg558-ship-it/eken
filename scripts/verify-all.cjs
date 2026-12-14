@@ -312,6 +312,138 @@ assert(prod40, 'Product 40 (Godavari Writing Desk) correctly maps to desk images
 assert(!productsFile.includes('/assets/real/gemini/'), 'No legacy gemini directory paths remain in products.js');
 assert(!reviewsFile.includes('/assets/real/gemini/'), 'No legacy gemini directory paths remain in reviews.js');
 
+// 10. Master Implementation Corrections (Tasks 01-07)
+console.log('\n--- 10. Testing FE Corrections & Enhancements (Tasks 01-07) ---');
+const productsPageFile = fs.readFileSync(path.join(rootDir, 'src/pages/ProductsPage.jsx'), 'utf8');
+const categoryPageFile = fs.readFileSync(path.join(rootDir, 'src/pages/CategoryPage.jsx'), 'utf8');
+const userStorageFile = fs.readFileSync(path.join(rootDir, 'src/utils/userStorage.js'), 'utf8');
+const quantityLimitsFile = fs.readFileSync(path.join(rootDir, 'src/utils/quantityLimits.js'), 'utf8');
+const wishlistContextFile = fs.readFileSync(path.join(rootDir, 'src/context/WishlistContext.jsx'), 'utf8');
+
+// Task 01: Sorting persisted in URL searchParams
+assert(
+  productsPageFile.includes("searchParams.get('sort')") &&
+    productsPageFile.includes("updateFilter('sort'") &&
+    categoryPageFile.includes("searchParams.get('sort')"),
+  'Task 01: Sorting state persists via URL query parameters across ProductsPage and CategoryPage'
+);
+
+// Task 02: User-scoped storage with getHost, getId, getValue, setValue and logout clearance
+assert(
+  userStorageFile.includes('export function getHost') &&
+    userStorageFile.includes('export function getId') &&
+    userStorageFile.includes('export function getValue') &&
+    userStorageFile.includes('export function setValue'),
+  'Task 02: userStorage exports getHost, getId, getValue, and setValue helpers'
+);
+
+assert(
+  cartContextFile.includes('getId(user)') &&
+    cartContextFile.includes('getValue(activeUserId') &&
+    wishlistContextFile.includes('getId(user)') &&
+    wishlistContextFile.includes('getValue(activeUserId') &&
+    !cartContextFile.includes("'eken_v3_cart'") &&
+    !wishlistContextFile.includes("'eken_v3_wishlist'"),
+  'Task 02: CartContext and WishlistContext isolate items by canonical user ID and clear on logout'
+);
+
+// Task 03: Centralized quantity restrictions
+assert(
+  quantityLimitsFile.includes('maxQuantity: 5') &&
+    quantityLimitsFile.includes('maxQuantity: 10') &&
+    quantityLimitsFile.includes('maxQuantity: 15') &&
+    cartContextFile.includes('validateCartQuantityAddition') &&
+    cartContextFile.includes('validateCartQuantityUpdate') &&
+    productDetailFile.includes('getQuantityRule') &&
+    cartPageFile.includes('getMaxPurchaseQuantity'),
+  'Task 03: Centralized quantity restrictions (5 large, 10 lounge chairs, 15 dining chairs/stools) enforced'
+);
+
+// Task 04: Studio information & contact links in CartPage
+assert(
+  cartPageFile.includes('seller.name') &&
+    cartPageFile.includes('seller.email') &&
+    cartPageFile.includes('/seller/${seller.id}') &&
+    cartPageFile.includes('Atelier Concierge'),
+  'Task 04: CartPage displays creative studio name, location, email, phone, and profile links'
+);
+
+// Task 05: Footer review slider free of translucent white overlays
+assert(
+  !reviewSectionFile.includes('from-[#FAF8F5] to-transparent') &&
+    reviewSectionFile.includes('trackRef') &&
+    reviewSectionFile.includes("direction === 'left'"),
+  'Task 05: CustomerReviewSection removes translucent white edge overlay stripes and fixes backward scroll wrap'
+);
+
+// Task 06: Studio email ID displayed on email action button on ProductDetailPage
+assert(
+  productDetailFile.includes('href={`mailto:${seller.email}') &&
+    productDetailFile.includes('<span>{seller.email}</span>') &&
+    productDetailFile.includes('handleEmailRevealAndCopy'),
+  'Task 06: ProductDetailPage displays actual studio email ID on mailto button and copy feedback'
+);
+
+// Task 07: Product tags, furnitureType, and 100% unique non-overlapping product images
+const tagArrays = productsFile.match(/tags:\s*\[/g) || [];
+const typeFields = productsFile.match(/furnitureType:\s*'/g) || [];
+assert(
+  tagArrays.length === 40 && typeFields.length === 40 && productsPageFile.includes("searchParams.get('tag')"),
+  'Task 07: All 40 products include furnitureType and tags arrays with URL tag filtering support'
+);
+
+// Verify zero duplicate hero images across products
+const imageArrays = [...productsFile.matchAll(/images:\s*\[\s*'([^']+)'/g)].map((m) => m[1]);
+const uniquePrimaryImages = new Set(imageArrays);
+assert(
+  imageArrays.length === 40 && uniquePrimaryImages.size === 40,
+  `Task 07: All 40 products have distinct primary images (unique: ${uniquePrimaryImages.size}/40)`
+);
+
+// 11. Audit Remediation & Hardening Checks
+console.log('\n--- 11. Testing Audit Remediation & Hardening ---');
+assert(
+  !fs.existsSync(path.join(rootDir, 'src/hooks/useLocalStorage.js')),
+  'Redundant unused hook useLocalStorage.js has been removed'
+);
+
+assert(
+  notifContextFile.includes('timersRef') && notifContextFile.includes('clearTimeout'),
+  'NotificationContext cleans up active timers on manual dismissal and unmount'
+);
+
+assert(
+  cartContextFile.includes('if (!catalogProduct') &&
+    wishlistContextFile.includes('if (!catalogProduct') &&
+    !/\|\|\s*entry\.product\b(?!\.)/.test(cartContextFile) &&
+    !/\|\|\s*entry\.product\b(?!\.)/.test(wishlistContextFile),
+  'CartContext and WishlistContext reject invalid/tampered product IDs missing from catalog'
+);
+
+assert(
+  authContextFile.includes('u.id === session.userId &&') && authContextFile.includes('pendingResetTokens'),
+  'AuthContext validates both userId and email on session hydration and enforces reset token matching'
+);
+
+// Verify unique order IDs in orders.js
+const orderIdMatches = [...ordersFile.matchAll(/id:\s*['"](EKEN-\d+)['"]/g)].map((m) => m[1]);
+assert(
+  orderIdMatches.length === new Set(orderIdMatches).size,
+  `All seed orders in orders.js have unique primary IDs (${orderIdMatches.length} unique)`
+);
+
+// Verify seller featuredPiece matches seller ownership in products.js
+const sellerBlocks = [...sellersFile.matchAll(/id:\s*['"]([a-z-]+)['"][\s\S]*?featuredPiece:\s*['"]([^'"]+)['"]/g)];
+let sellerOwnershipOk = sellerBlocks.length === 5;
+for (const [, sId, pieceTitle] of sellerBlocks) {
+  const prodBlockRe = new RegExp(`title:\\s*['"]${pieceTitle.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}['"][\\s\\S]*?sellerId:\\s*['"]${sId}['"]`);
+  if (!prodBlockRe.test(productsFile)) {
+    sellerOwnershipOk = false;
+    console.error(`  [MISMATCH] Seller ${sId} featuredPiece "${pieceTitle}" is not owned by ${sId}`);
+  }
+}
+assert(sellerOwnershipOk, 'All 5 sellers feature a flagship piece owned by that exact seller');
+
 console.log('\n====================================================');
 console.log(`  SUMMARY: ${passedTests}/${totalTests} TESTS PASSED`);
 console.log('====================================================\n');

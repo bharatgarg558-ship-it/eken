@@ -13,7 +13,7 @@ export const sellers = [
     coverImage: '/assets/real/eken-brand-spotlight.png',
     phone: '+91 291 264 8890',
     email: 'curator@taruatelier.in',
-    featuredPiece: 'Eken Narmada Accent Chair',
+    featuredPiece: 'Eken Narmada Sideboard',
   },
   {
     id: 'veedhi-woodcraft',
@@ -29,7 +29,7 @@ export const sellers = [
     coverImage: '/assets/real/studio core images/studio(2).jpeg',
     phone: '+91 484 221 4450',
     email: 'namaskaram@veedhistudio.com',
-    featuredPiece: 'Eken Kaveri Armchair',
+    featuredPiece: 'Eken Kaveri Daybed',
   },
   {
     id: 'shilp-bengal',
@@ -45,7 +45,7 @@ export const sellers = [
     coverImage: '/assets/real/studio core images/studio(3).jpeg',
     phone: '+91 346 325 1120',
     email: 'studio@shilpguild.org',
-    featuredPiece: 'Eken Indus 8-Seater Dining Table',
+    featuredPiece: 'Eken Malabar Armchair (Magnesium Hybrid)',
   },
   {
     id: 'deccan-joinery',
@@ -61,7 +61,7 @@ export const sellers = [
     coverImage: '/assets/real/studio core images/studio(4).jpeg',
     phone: '+91 40 2770 9821',
     email: 'inquiries@deccanjoinery.in',
-    featuredPiece: 'Eken Maru Dining Set (Magnesium Hybrid)',
+    featuredPiece: 'Eken Betwa 8-Seater Grand Dining Set',
   },
   {
     id: 'sahyadri-design',
@@ -77,6 +77,6 @@ export const sellers = [
     coverImage: '/assets/real/studio core images/studio(5).jpeg',
     phone: '+91 20 2567 4390',
     email: 'hello@sahyadristudio.com',
-    featuredPiece: 'Eken Kaveri Executive Swivel Lounge Chair',
+    featuredPiece: 'Eken Godavari Writing Desk',
   },
 ];

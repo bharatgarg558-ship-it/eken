@@ -10,6 +10,9 @@ export const SellerDetailPage = () => {
   const { id } = useParams();
   const seller = sellers.find((s) => s.id === id);
   const sellerProducts = seller ? products.filter((p) => p.sellerId === seller.id) : [];
+  const featuredProductMatch = seller
+    ? sellerProducts.find((p) => p.title === seller.featuredPiece)
+    : null;
 
   if (!seller) {
     return (
@@ -100,10 +103,10 @@ export const SellerDetailPage = () => {
               {seller.email ? (
                 <a
                   href={`mailto:${seller.email}?subject=EKEN Inquiry for ${encodeURIComponent(seller.name)}`}
-                  className="border border-[#FAF8F5]/50 text-white px-6 py-3 text-xs uppercase tracking-widest font-semibold hover:bg-white hover:text-[#1E140E] transition-colors inline-flex items-center gap-2"
+                  className="border border-[#FAF8F5]/50 text-white px-6 py-3 text-xs font-semibold hover:bg-white hover:text-[#1E140E] transition-colors inline-flex items-center gap-2"
                 >
                   <Mail className="w-4 h-4" />
-                  Direct Email
+                  {seller.email}
                 </a>
               ) : (
                 <span className="text-xs text-[#BA8888] italic">Email unavailable</span>
@@ -124,13 +127,22 @@ export const SellerDetailPage = () => {
               {seller.specialty}
             </p>
           </div>
-          <div className="text-right sm:border-l sm:border-[#D1C4BD] sm:pl-6">
+          <div className="sm:text-right sm:border-l sm:border-[#D1C4BD] sm:pl-6">
             <span className="text-[11px] uppercase tracking-widest text-[#7A706A] block">
               Flagship Creation
             </span>
-            <span className="font-serif text-sm font-semibold text-[#1E140E]">
-              {seller.featuredPiece}
-            </span>
+            {featuredProductMatch ? (
+              <Link
+                to={`/product/${featuredProductMatch.id}`}
+                className="font-serif text-sm font-semibold text-[#1E140E] hover:text-[#D1405D] hover:underline"
+              >
+                {seller.featuredPiece}
+              </Link>
+            ) : (
+              <span className="font-serif text-sm font-semibold text-[#1E140E]">
+                {seller.featuredPiece}
+              </span>
+            )}
           </div>
         </div>
       </div>

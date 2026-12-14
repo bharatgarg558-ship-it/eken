@@ -14,12 +14,36 @@ import { ImageWithFallback } from '../ui/ImageWithFallback';
 export const CustomerReviewSection = () => {
   const [isPaused, setIsPaused] = useState(false);
   const scrollContainerRef = useRef(null);
+  const trackRef = useRef(null);
 
-  // Manual scroll controls for accessibility and reduced-motion environments
+  // Manual scroll controls respecting current CSS transform matrix to avoid blank gaps
   const handleScroll = (direction) => {
-    if (scrollContainerRef.current) {
-      const scrollAmount = direction === 'left' ? -380 : 380;
-      scrollContainerRef.current.scrollBy({ left: scrollAmount, behavior: 'smooth' });
+    const scroller = scrollContainerRef.current;
+    const track = trackRef.current;
+    if (!scroller || !track) return;
+
+    const step = 380;
+    const halfWidth = track.scrollWidth / 2;
+    const styleTransform = window.getComputedStyle(track).transform;
+    let currentTx = 0;
+    if (styleTransform && styleTransform !== 'none') {
+      const matrix = new window.DOMMatrixReadOnly(styleTransform);
+      currentTx = matrix.m41;
+    }
+    const maxSafeScroll = Math.max(0, track.scrollWidth + currentTx - scroller.clientWidth);
+
+    if (direction === 'left') {
+      if (scroller.scrollLeft <= 10 && maxSafeScroll > step) {
+        const jumpTarget = Math.min(halfWidth, maxSafeScroll);
+        scroller.scrollTo({ left: jumpTarget, behavior: 'auto' });
+      }
+      scroller.scrollBy({ left: -step, behavior: 'smooth' });
+    } else {
+      if (scroller.scrollLeft + step > maxSafeScroll && scroller.scrollLeft >= halfWidth) {
+        scroller.scrollTo({ left: Math.max(0, scroller.scrollLeft - halfWidth), behavior: 'auto' });
+      }
+      const nextTarget = Math.min(maxSafeScroll, scroller.scrollLeft + step);
+      scroller.scrollTo({ left: nextTarget, behavior: 'smooth' });
     }
   };
 
@@ -41,13 +65,13 @@ export const CustomerReviewSection = () => {
           <div className="max-w-2xl space-y-3">
             <span className="inline-flex items-center gap-2 text-xs uppercase tracking-[0.3em] text-[#BA8888] font-semibold">
               <Sparkles className="w-3.5 h-3.5 text-[#D1405D]" />
-              Patron Experiences & Craftsmanship
+              Patron Experiences &amp; Craftsmanship
             </span>
             <h2 className="font-serif text-3xl sm:text-4xl lg:text-5xl font-bold text-[#1E140E] tracking-tight leading-tight uppercase">
               LIVED WITH. LOVED OVER TIME.
             </h2>
             <p className="font-sans text-sm sm:text-base text-[#4E4540] leading-relaxed">
-              Real experiences with thoughtfully designed furniture. Discover the pieces that have found a place in people's homes.
+              Real experiences with thoughtfully designed furniture. Discover the pieces that have found a place in people&apos;s homes.
             </p>
           </div>
 
@@ -84,17 +108,14 @@ export const CustomerReviewSection = () => {
         </div>
       </div>
 
-      {/* Horizontal Review Carousel Track (Left-to-Right Continuous Motion) */}
+      {/* Horizontal Review Carousel Track (Left-to-Right Continuous Motion, clean edges without translucent bands) */}
       <div
         ref={scrollContainerRef}
         className="relative w-full overflow-x-hidden group"
       >
-        {/* Subtle Edge Gradient Feathering Masks */}
-        <div className="pointer-events-none absolute left-0 top-0 bottom-0 w-16 sm:w-28 bg-gradient-to-r from-[#FAF8F5] to-transparent z-10" />
-        <div className="pointer-events-none absolute right-0 top-0 bottom-0 w-16 sm:w-28 bg-gradient-to-l from-[#FAF8F5] to-transparent z-10" />
-
         {/* Moving Track */}
         <div
+          ref={trackRef}
           className={`animate-marquee-ltr flex gap-6 px-4 py-2 ${
             isPaused ? '[animation-play-state:paused]' : ''
           }`}
@@ -154,7 +175,7 @@ export const CustomerReviewSection = () => {
                     aria-label={`View purchased piece: ${review.productName}`}
                   >
                     {/* Authentic Product Image Thumbnail (4:5 Ratio) */}
-                    <div className="w-12 h-15 aspect-[4/5] bg-[#F2EDE4] border border-[#E1DFDC] overflow-hidden flex-shrink-0">
+                    <div className="w-12 aspect-[4/5] bg-[#F2EDE4] border border-[#E1DFDC] overflow-hidden flex-shrink-0">
                       <ImageWithFallback
                         src={review.productImage}
                         alt={review.productName}
